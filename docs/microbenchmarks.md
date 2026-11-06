@@ -1,6 +1,6 @@
 # Microbenchmarks
 
-Alongside the Sightglass suite, `awfy micro` measures Wasmtime's own Criterion
+Alongside the Sightglass suite, each run measures Wasmtime's own Criterion
 benchmarks. They are tracked separately from the suite, stored in their own
 file, shown in their own section on the site, are not part of the Geomean, and
 file no regression issues.
@@ -17,10 +17,12 @@ timed region. They also print markers to stdout which are used to pair up the
 benchmarks with callgrind dumps.
 
 `awfy micro` runs benches previously built with `cargo bench --no-run` (see
-[Running locally](#running-locally)). Each target is run in Criterion's
-`--test` mode, which calls each benchmark's routine exactly once. Setting the
-`--iterations` flag or using `config.toml` will aggregate results over
-multiple runs.
+[Running locally](#running-locally)). In CI, `benchmark.yml`'s `micro` job
+builds them at the commit the shards measure, in the Wasmtime checkout the
+engine was built in. Each target is run in
+Criterion's `--test` mode, which calls each benchmark's routine exactly once.
+Setting the `--iterations` flag or using `config.toml` will aggregate results
+over multiple runs.
 
 ## Which targets
 
@@ -40,6 +42,12 @@ unmeasured benchmarks. Runs from before microbenchmarks, and runs where
 building or running them failed, have neither; `awfy lint-data` checks the two
 appear together. See [data.md](data.md).
 
+## Failure
+
+A failure to build or run the microbenchmarks never costs the suite's data:
+the `micro` job may fail without failing the run, and the run is then recorded
+without them, with a warning in the job summary.
+
 ## Running locally
 
 ```sh
@@ -52,7 +60,7 @@ cargo run --release -p awfy -- micro --cargo-messages path/to/wasmtime/benches.j
   --out /tmp/micro --iterations 1 --targets compile,wasi
 ```
 
-The benches need the `wasm32-wasip1`, `wasm32-wasip2`, and
+The benches need the `wasm32-wasip1`, `wasm32-wasip2`, `wasm32-wasip3`, and
 `wasm32-unknown-unknown` targets installed, and `valgrind` and `setarch` on
 `PATH`. To look at one bench by hand, run it as `awfy micro` does:
 
