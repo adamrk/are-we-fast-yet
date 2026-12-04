@@ -1,0 +1,86 @@
+schema = 2
+started = 2026-12-04T21:31:43Z
+finished = 2026-12-04T22:18:09Z
+
+[wasmtime]
+commit = "873da82f1162208a4f090b7558297709f488edac"
+commit-date = 2026-12-04T20:31:29Z
+
+[[wasmtime.commits]]
+commit = "873da82f1162208a4f090b7558297709f488edac"
+subject = "[main] Fix the last fp/pc record in `resource.drop` (#15569)"
+
+[[wasmtime.commits]]
+commit = "5ecf29854ad6711efc7893af82f3c86daebfb017"
+subject = "Fix/check various overflows in label ranges and code offsets. (#15566)"
+
+[[wasmtime.commits]]
+commit = "6901b2e4aaeb401d2432ca83151b447807005995"
+subject = "Clamp hostcall fuel to at least 1 (#15576)"
+
+[[wasmtime.commits]]
+commit = "6a523e52ec8c14b5dfe1c131f4fb364aab86daae"
+subject = "[main] Harden bulk-memory ops against Spectre. (#15577)"
+
+[[wasmtime.commits]]
+commit = "f06455d77cd0657e8e31c87e6f9f6dff1d7cb7ba"
+subject = "wasi-http p3: always use BodyWithPrefix in a request/response (#15578)"
+
+[[wasmtime.commits]]
+commit = "72d08f3f05eb0f15a2bc2a141ac0b5609f91f37f"
+subject = "wasi-http: Check Content-Length in p2 before sending bytes (#15573)"
+
+[[wasmtime.commits]]
+commit = "2c2bf8e5a40d6052dc0a58e8821d82aecf339800"
+subject = "runtime: Reset stack limit when reentering Wasm on a new stack (#15581)"
+
+[[wasmtime.commits]]
+commit = "b587acaa348ff94741a467eaa8e59506bb588862"
+subject = "Return `Unrooted` from GC downcast methods. (#15568)"
+
+[[wasmtime.commits]]
+commit = "48d4de77e56d729ecf5a63991eb93550da54d761"
+subject = "Disallow instantiating component-internal modules (#15570)"
+
+[[wasmtime.commits]]
+commit = "7c96f614c504ff28a7d1de100c7601c625525382"
+subject = "wasmtime-wasi-http: hard-limit number of field names in FieldMap to 4096 (#15575)"
+
+[sightglass]
+commit = "2d453335318d05cf42b6f3263aa68f0021985f10"
+suite = "benchmarks/default.suite"
+
+[are-we-fast-yet]
+commit = "4aff4ed55f0e1610b553630f15038d9bc9f7d881"
+workflow-run = "https://github.com/bytecodealliance/are-we-fast-yet/actions/runs/47428275337"
+
+[environment]
+valgrind = "valgrind-3.22.0"
+rustc = "rustc 1.99.0 (b940084d7 2026-09-28)"
+
+[[environment.hosts]]
+shard = 0
+iterations = [0, 3]
+uname = "Linux runnervmdxvd2 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux"
+cpu = "INTEL(R) XEON(R) PLATINUM 8573C"
+cpu-flags = "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ss ht syscall nx pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch tpr_shadow ept vpid fsgsbase tsc_adjust bmi1 hle avx2 smep bmi2 erms invpcid rtm avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves vnmi avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq la57 rdpid fsrm arch_capabilities"
+
+[[environment.hosts]]
+shard = 1
+iterations = [1, 4]
+uname = "Linux runnervmdxvd2 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux"
+cpu = "AMD EPYC 9V74 80-Core Processor"
+cpu-flags = "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid extd_apicid aperfmperf tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves user_shstk avx512_bf16 clzero xsaveerptr rdpru arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold v_vmsave_vmload avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm"
+
+[[environment.hosts]]
+shard = 2
+iterations = [2, 5]
+uname = "Linux runnervmdxvd2 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux"
+cpu = "AMD EPYC 9V74 80-Core Processor"
+cpu-flags = "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid extd_apicid aperfmperf tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves user_shstk avx512_bf16 clzero xsaveerptr rdpru arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold v_vmsave_vmload avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm"
+
+[config]
+iterations = 6
+engine-flags = "-Cparallel-compilation=n --target x86_64-unknown-linux-gnu -Ccranelift-has-sse3 -Ccranelift-has-ssse3 -Ccranelift-has-sse41 -Ccranelift-has-sse42 -Ccranelift-has-popcnt -Ccranelift-has-avx -Ccranelift-has-avx2 -Ccranelift-has-fma -Ccranelift-has-bmi1 -Ccranelift-has-bmi2 -Ccranelift-has-lzcnt -Ccranelift-has-cmpxchg16b"
+
+[failures]
