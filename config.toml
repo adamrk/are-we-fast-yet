@@ -17,10 +17,11 @@ engine-flags = """-Cparallel-compilation=n \
 # Callgrind iterations per target. Each is its own work unit.
 iterations = 6
 
-# Wasmtime's own Criterion benchmarks. Every bench target built is run, all of
-# its benchmarks unless it is listed here with a Criterion filter regex picking
-# them. Tracked apart from the suite: no Geomean, no regression issues. See
-# docs/microbenchmarks.md for why these filters.
+# Wasmtime's own Criterion benchmarks. Every bench target that `cargo bench
+# --no-run` builds is run, including ones not mentioned here. A target without
+# an entry below runs all of its benchmarks. An entry here only narrows the
+# benchmark for that target to the benchmarks matching a the Criterion filter
+# regex.
 [microbenchmarks.target-filters]
 # Not `parallel/`, which measures contention between threads Valgrind runs one
 # at a time.

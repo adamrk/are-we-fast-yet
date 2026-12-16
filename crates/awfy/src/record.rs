@@ -109,7 +109,7 @@ pub fn record(
 ) -> Result<RunNumber> {
     let config = Config::load(root)?;
     let manifests = manifests(&options.scratch)?;
-    let measurements = merge(&options.scratch, true)?;
+    let measurements = merge(&options.scratch, ScratchKind::Suite)?;
     if measurements.is_empty() {
         bail!(
             "no benchmark produced any rows in {}",
@@ -278,7 +278,7 @@ fn micro(
         &std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?,
     )
     .with_context(|| format!("parsing {}", path.display()))?;
-    let measurements = merge(&[scratch.to_path_buf()], false)?;
+    let measurements = merge(&[scratch.to_path_buf()], ScratchKind::Microbenchmarks)?;
     if measurements.is_empty() {
         log::warn!(
             "no microbenchmark produced any rows in {}; recording none",
@@ -289,15 +289,22 @@ fn micro(
     Ok(Some((summary, measurements)))
 }
 
+/// What produced a scratch directory's CSVs, which decides how their `wasm`
+/// column is normalized.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ScratchKind {
+    /// `awfy run`: `wasm` is a Sightglass benchmark path, made relative to
+    /// `sightglass/benchmarks/`.
+    Suite,
+    /// `awfy micro`: `wasm` is a microbenchmark name, not a path, so it is
+    /// left alone.
+    Microbenchmarks,
+}
+
 /// Read every per-unit CSV in `scratch`, normalize, and sort.
 ///
-/// `engine` becomes `wasmtime`, and with `sightglass_paths`, `wasm` is made
-/// relative to `sightglass/benchmarks/`. Microbenchmark names are not paths,
-/// so they are left alone.
-pub(crate) fn merge(
-    scratch: &[PathBuf],
-    sightglass_paths: bool,
-) -> Result<Vec<Measurement<'static>>> {
+/// `engine` becomes `wasmtime`, and `wasm` is normalized according to `kind`.
+pub(crate) fn merge(scratch: &[PathBuf], kind: ScratchKind) -> Result<Vec<Measurement<'static>>> {
     let mut files: Vec<PathBuf> = Vec::new();
     for dir in scratch {
         for entry in std::fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
@@ -327,7 +334,7 @@ pub(crate) fn merge(
             .with_context(|| format!("reading {}", file.display()))?;
         for mut m in rows {
             m.engine.name = "wasmtime".into();
-            if sightglass_paths {
+            if kind == ScratchKind::Suite {
                 m.wasm = normalize_wasm(&m.wasm)
                     .with_context(|| format!("in {}", file.display()))?
                     .into();
@@ -546,7 +553,7 @@ mod tests {
     #[test]
     fn merges_and_normalizes() {
         let scratch = two_units();
-        let merged = merge(&[scratch.path().to_path_buf()], true).unwrap();
+        let merged = merge(&[scratch.path().to_path_buf()], ScratchKind::Suite).unwrap();
         let rows: Vec<String> = merged
             .iter()
             .map(|m| {
@@ -585,7 +592,7 @@ mod tests {
             )],
             vec![],
         );
-        assert!(merge(&[scratch.path().to_path_buf()], true).is_err());
+        assert!(merge(&[scratch.path().to_path_buf()], ScratchKind::Suite).is_err());
     }
 
     #[test]
@@ -781,7 +788,7 @@ mod tests {
         let gzip = || {
             let mut out = Vec::new();
             runs::write_csv_gz(
-                &merge(&[scratch.path().to_path_buf()], true).unwrap(),
+                &merge(&[scratch.path().to_path_buf()], ScratchKind::Suite).unwrap(),
                 &mut out,
             )
             .unwrap();
