@@ -505,7 +505,7 @@ impl Ratios {
         let side = |name: &str| -> Result<Vec<Measurement<'static>>> {
             let path = dir.join(name);
             anyhow::ensure!(path.is_dir(), "{} is missing", path.display());
-            let ms = crate::record::merge(&[path])?;
+            let ms = crate::record::merge(&[path], crate::record::ScratchKind::Suite)?;
             Ok(ms
                 .into_iter()
                 .filter(|m| m.event == VIRTUAL_CYCLES)

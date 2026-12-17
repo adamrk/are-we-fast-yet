@@ -13,6 +13,22 @@ engine-flags = """-Cparallel-compilation=n \
              -Ccranelift-has-avx2 -Ccranelift-has-fma -Ccranelift-has-bmi1 \
              -Ccranelift-has-bmi2 -Ccranelift-has-lzcnt -Ccranelift-has-cmpxchg16b"""
 
+[microbenchmarks]
+# Callgrind iterations per target. Each is its own work unit.
+iterations = 6
+
+# Wasmtime's own Criterion benchmarks. Every bench target that `cargo bench
+# --no-run` builds is run, including ones not mentioned here. A target without
+# an entry below runs all of its benchmarks. An entry here only narrows the
+# benchmark for that target to the benchmarks matching a the Criterion filter
+# regex.
+[microbenchmarks.target-filters]
+# Not `parallel/`, which measures contention between threads Valgrind runs one
+# at a time.
+instantiation = "^(sequential|deserialize)/"
+# Not `multi-threaded-traps/`, which trips a callgrind assertion.
+trap = "^(many-modules-registered|many-stack-frames|host-wasm-frames)-traps/"
+
 [regressions]
 # Significance level for the confidence interval: 0.01 is 99% confidence.
 significance-level = 0.01

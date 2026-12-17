@@ -41,6 +41,9 @@ pub struct Options {
     /// A Wasmtime clone, for the commits new since the previous run.
     #[arg(long)]
     pub wasmtime_repo: Option<PathBuf>,
+    /// `awfy micro`'s output directory, if the microbenchmarks ran.
+    #[arg(long)]
+    pub micro_scratch: Option<PathBuf>,
 }
 
 /// Most commits recorded in `wasmtime.commits`.
@@ -106,7 +109,7 @@ pub fn record(
 ) -> Result<RunNumber> {
     let config = Config::load(root)?;
     let manifests = manifests(&options.scratch)?;
-    let measurements = merge(&options.scratch)?;
+    let measurements = merge(&options.scratch, ScratchKind::Suite)?;
     if measurements.is_empty() {
         bail!(
             "no benchmark produced any rows in {}",
@@ -115,6 +118,10 @@ pub fn record(
     }
     let failures = merge_failures(&manifests);
     let iterations = options.iterations.unwrap_or(config.benchmark.iterations);
+    let micro = match &options.micro_scratch {
+        Some(dir) => micro(dir)?,
+        None => None,
+    };
 
     let data = DataDir::new(root);
     std::fs::create_dir_all(data.path())?;
@@ -144,6 +151,10 @@ pub fn record(
         .tempdir_in(data.path())?;
     let csv = std::fs::File::create(tmp.path().join(runs::CSV))?;
     runs::write_csv_gz(&measurements, std::io::BufWriter::new(csv))?;
+    if let Some((_, measurements)) = &micro {
+        let csv = std::fs::File::create(tmp.path().join(runs::MICRO_CSV))?;
+        runs::write_csv_gz(measurements, std::io::BufWriter::new(csv))?;
+    }
 
     let metadata = Metadata {
         schema: SCHEMA,
@@ -187,6 +198,7 @@ pub fn record(
             engine_flags: config.benchmark.engine_flags.clone(),
         },
         failures,
+        microbenchmarks: micro.as_ref().map(|(summary, _)| summary.clone()),
     };
     std::fs::write(tmp.path().join(runs::METADATA), metadata.to_toml()?)?;
 
@@ -256,11 +268,43 @@ fn merge_failures(manifests: &[Manifest]) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// `awfy micro`'s summary and measurements, or `None` if it recorded no
+/// rows, which leaves the run without microbenchmarks rather than failing it.
+fn micro(
+    scratch: &Path,
+) -> Result<Option<(crate::metadata::Microbenchmarks, Vec<Measurement<'static>>)>> {
+    let path = scratch.join(crate::micro::SUMMARY);
+    let summary = toml::from_str(
+        &std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?,
+    )
+    .with_context(|| format!("parsing {}", path.display()))?;
+    let measurements = merge(&[scratch.to_path_buf()], ScratchKind::Microbenchmarks)?;
+    if measurements.is_empty() {
+        log::warn!(
+            "no microbenchmark produced any rows in {}; recording none",
+            scratch.display()
+        );
+        return Ok(None);
+    }
+    Ok(Some((summary, measurements)))
+}
+
+/// What produced a scratch directory's CSVs, which decides how their `wasm`
+/// column is normalized.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ScratchKind {
+    /// `awfy run`: `wasm` is a Sightglass benchmark path, made relative to
+    /// `sightglass/benchmarks/`.
+    Suite,
+    /// `awfy micro`: `wasm` is a microbenchmark name, not a path, so it is
+    /// left alone.
+    Microbenchmarks,
+}
+
 /// Read every per-unit CSV in `scratch`, normalize, and sort.
 ///
-/// `engine` becomes `wasmtime`, and `wasm` is made relative to
-/// `sightglass/benchmarks/`.
-pub(crate) fn merge(scratch: &[PathBuf]) -> Result<Vec<Measurement<'static>>> {
+/// `engine` becomes `wasmtime`, and `wasm` is normalized according to `kind`.
+pub(crate) fn merge(scratch: &[PathBuf], kind: ScratchKind) -> Result<Vec<Measurement<'static>>> {
     let mut files: Vec<PathBuf> = Vec::new();
     for dir in scratch {
         for entry in std::fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
@@ -290,9 +334,11 @@ pub(crate) fn merge(scratch: &[PathBuf]) -> Result<Vec<Measurement<'static>>> {
             .with_context(|| format!("reading {}", file.display()))?;
         for mut m in rows {
             m.engine.name = "wasmtime".into();
-            m.wasm = normalize_wasm(&m.wasm)
-                .with_context(|| format!("in {}", file.display()))?
-                .into();
+            if kind == ScratchKind::Suite {
+                m.wasm = normalize_wasm(&m.wasm)
+                    .with_context(|| format!("in {}", file.display()))?
+                    .into();
+            }
             measurements.push(m);
         }
     }
@@ -431,6 +477,7 @@ mod tests {
             suite: None,
             iterations: None,
             wasmtime_repo: None,
+            micro_scratch: None,
         }
     }
 
@@ -506,7 +553,7 @@ mod tests {
     #[test]
     fn merges_and_normalizes() {
         let scratch = two_units();
-        let merged = merge(&[scratch.path().to_path_buf()]).unwrap();
+        let merged = merge(&[scratch.path().to_path_buf()], ScratchKind::Suite).unwrap();
         let rows: Vec<String> = merged
             .iter()
             .map(|m| {
@@ -545,7 +592,7 @@ mod tests {
             )],
             vec![],
         );
-        assert!(merge(&[scratch.path().to_path_buf()]).is_err());
+        assert!(merge(&[scratch.path().to_path_buf()], ScratchKind::Suite).is_err());
     }
 
     #[test]
@@ -600,6 +647,55 @@ mod tests {
             .collect();
         entries.sort();
         assert_eq!(entries, ["00001", "00003", "00004"]);
+    }
+
+    #[test]
+    fn records_microbenchmarks() {
+        let root = fixture_root();
+        let scratch = two_units();
+        let micro = tempfile::tempdir().unwrap();
+        // A `benchmarks` component, which a Sightglass path would lose.
+        std::fs::write(
+            micro.path().join("call.000.csv"),
+            format!("{HEADER}x86_64,wasmtime,,call/benchmarks/a - b,Execution,virtual-cycles,9\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            micro.path().join(crate::micro::SUMMARY),
+            "iterations = 1\n[failures]\ntrap = \"iteration 0: boom\"\n",
+        )
+        .unwrap();
+        let options = Options {
+            micro_scratch: Some(micro.path().into()),
+            ..options(scratch.path())
+        };
+        let run = record(root.path(), &options, &FakeProbe::default(), None).unwrap();
+
+        let data = DataDir::new(root.path());
+        let micro = data.micro_measurements(run).unwrap().unwrap();
+        assert_eq!(micro.len(), 1);
+        assert_eq!(micro[0].wasm, "call/benchmarks/a - b");
+        let metadata = data.metadata(run).unwrap().microbenchmarks.unwrap();
+        assert_eq!(metadata.iterations, 1);
+        assert_eq!(metadata.failures["trap"], "iteration 0: boom");
+        // The Sightglass data is untouched.
+        assert_eq!(data.measurements(run).unwrap().len(), 5);
+    }
+
+    #[test]
+    fn microbenchmarks_without_rows_are_left_out() {
+        let root = fixture_root();
+        let scratch = two_units();
+        let micro = tempfile::tempdir().unwrap();
+        std::fs::write(micro.path().join(crate::micro::SUMMARY), "iterations = 1\n").unwrap();
+        let options = Options {
+            micro_scratch: Some(micro.path().into()),
+            ..options(scratch.path())
+        };
+        let run = record(root.path(), &options, &FakeProbe::default(), None).unwrap();
+        let data = DataDir::new(root.path());
+        assert!(data.micro_measurements(run).unwrap().is_none());
+        assert!(data.metadata(run).unwrap().microbenchmarks.is_none());
     }
 
     #[test]
@@ -691,7 +787,11 @@ mod tests {
         let scratch = two_units();
         let gzip = || {
             let mut out = Vec::new();
-            runs::write_csv_gz(&merge(&[scratch.path().to_path_buf()]).unwrap(), &mut out).unwrap();
+            runs::write_csv_gz(
+                &merge(&[scratch.path().to_path_buf()], ScratchKind::Suite).unwrap(),
+                &mut out,
+            )
+            .unwrap();
             out
         };
         let first = gzip();
